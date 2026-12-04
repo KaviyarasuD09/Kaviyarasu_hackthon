@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LexForge</title>
+<style>
+:root{--bg:#f7f6f3;--card:#fff;--tx:#1d1d1b;--mut:#6b6a66;--bd:#dedbd3;--ac:#3a4f7a;--hi:#b3261e;--md:#a86400;--lo:#2e7d32;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17181b;--card:#222428;--tx:#ecebe7;--mut:#a09f99;--bd:#383a40;--ac:#8fa9e0;--hi:#ff8a80;--md:#ffc062;--lo:#81c784}}
+:root[data-theme="dark"]{--bg:#17181b;--card:#222428;--tx:#ecebe7;--mut:#a09f99;--bd:#383a40;--ac:#8fa9e0;--hi:#ff8a80;--md:#ffc062;--lo:#81c784}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font:700 26px Georgia,serif;margin:8px 0 2px}h2{font-size:17px;margin:22px 0 8px}h3{font-size:15px;margin:0 0 6px}
+.sub{color:var(--mut);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin:10px 0}
+label{display:block;font-weight:600;margin:10px 0 4px}
+input[type=text],textarea,select{width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+.chk{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-weight:400}
+.chk input{margin-top:4px}
+button{background:var(--ac);color:var(--bg);border:0;border-radius:8px;padding:11px 16px;font:600 15px inherit;cursor:pointer;margin-top:12px}
+button.sec{background:transparent;color:var(--ac);border:1px solid var(--ac)}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;border:1px solid var(--bd);color:var(--mut);margin-right:4px}
+.sev-High{color:var(--hi)}.sev-Medium{color:var(--md)}.sev-Low{color:var(--lo)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid var(--bd);padding:6px 8px;text-align:left;vertical-align:top}
+.flag{border-left:4px solid var(--hi);padding:6px 10px;background:var(--bg);margin:8px 0;border-radius:4px}
+.small{font-size:13px;color:var(--mut)}
+#report{display:none}
+@media print{button,#intake{display:none}body{background:#fff;color:#000}}
+</style></head><body><main>
+<h1>LexForge</h1>
+<p class="sub">Cross-jurisdictional regulatory conflict resolver. Choose an area: data privacy or AI regulation.</p>
+
+<div id="intake">
+<div class="card"><b>How to read this tool.</b> Entries come from a built-in summary of well-known provisions and are labeled <span class="tag">GENERAL KNOWLEDGE</span>: not retrieved live and not verified against current official text. Anything you paste yourself is treated as your own source. Nothing here is legal advice.</div>
+
+<h2>1. Business context</h2>
+<label for="biz">What does your organization do, and where are its data, operations and customers?</label>
+<textarea id="biz" rows="3" placeholder="e.g. SaaS app, servers in the US, customers in EU, UK, California and India"></textarea>
+
+<h2>2. Area and jurisdictions</h2>
+<label for="area">Regulatory area</label><select id="area"><option value="privacy">Data privacy and breach rules</option><option value="ai">AI regulation</option></select>
+<label>Jurisdictions</label>
+<div id="juris" class="card"></div>
+
+<h2>3. Activities</h2>
+<div class="card">
+<label class="chk"><input type="checkbox" id="a_tr"> Data moves across borders</label>
+<label class="chk"><input type="checkbox" id="a_ch"> Services may reach children or minors</label>
+<label class="chk"><input type="checkbox" id="a_ad"> Targeted advertising or sharing data with third parties</label>
+<label class="chk"><input type="checkbox" id="a_hr"> AI used for decisions on people (hiring, credit, education, insurance)</label>
+<label class="chk"><input type="checkbox" id="a_gp"> You build or supply general-purpose or frontier AI models</label>
+</div>
+
+<h2>4. Your own provisions (optional)</h2>
+<div class="card">
+<p class="small" style="margin-top:0">Paste a rule you must follow that is not covered above. It is carried into the report as user-supplied text and flagged for manual comparison.</p>
+<label for="cj">Jurisdiction</label><input type="text" id="cj">
+<label for="ct">Provision text or summary</label><textarea id="ct" rows="3"></textarea>
+<button class="sec" id="addc">Add provision</button>
+<div id="clist" class="small"></div>
+</div>
+<button id="go">Generate report</button>
+</div>
+
+<div id="report"></div>
+
+<script>
+var J={EU:"European Union",UK:"United Kingdom",CA:"California",IN:"India"};
+var R={privacy:{EU:"GDPR, Regulation (EU) 2016/679",UK:"UK GDPR and Data Protection Act 2018",CA:"CCPA/CPRA, Cal. Civ. Code §1798.100 et seq.",IN:"Digital Personal Data Protection Act, 2023"},ai:{EU:"AI Act, Regulation (EU) 2024/1689",UK:"No dedicated AI statute; existing law and sector regulators",CA:"Targeted state AI laws; no comprehensive equivalent of the EU Act",IN:"No dedicated AI statute; existing law and government guidance"}};
+var T=[
+{id:"C1",name:"Breach notification timing",type:"Standard",sev:"High",
+ e:{EU:"Notify the supervisory authority without undue delay and where feasible within 72 hours (Art. 33); notify individuals if high risk (Art. 34).",
+    UK:"Same 72-hour structure to the ICO (Art. 33 UK GDPR).",
+    CA:"No 72-hour regulator rule in the CCPA itself. The separate breach statute (Civ. Code §1798.82) requires notice to residents without unreasonable delay, with Attorney General notice above a size threshold.",
+    IN:"Section 8(6) requires intimating the Data Protection Board and affected individuals. Form and timing are set by Rules."},
+ an:"Both can be satisfied, but at different thresholds and recipients. The 72-hour clock is the binding constraint for any incident touching EU or UK data subjects. India’s timing depends on Rules whose current text must be checked.",
+ op:[["Strictest standard everywhere","Single runbook with a 72-hour internal deadline. Simple and safe, but over-notifies in some regions."],["Segment by jurisdiction","Tailored notices per regime. Efficient, but more complex and error-prone under pressure."],["Seek regulator guidance","Useful for India’s Rules. Slow, so not for live incidents."]],
+ fl:"Confirm current DPDP Rules timing and form, and CA §1798.82 thresholds."},
+{id:"C2",name:"Territorial reach",type:"Extraterritorial overlap",sev:"Medium",
+ e:{EU:"Applies to non-EU controllers offering goods or services to, or monitoring, people in the EU (Art. 3).",
+    UK:"Equivalent reach for the UK (Art. 3 UK GDPR).",
+    CA:"Applies to for-profit businesses meeting statutory thresholds that do business in California.",
+    IN:"Applies in India and to processing outside India connected to offering goods or services to people in India (Section 3)."},
+ an:"Several states claim authority over the same processing based on where individuals are, not where servers are. Under conflict-of-laws principles no regime displaces the others, so the obligations stack.",
+ op:[["Comply with highest common denominator","Single privacy programme meeting GDPR-level duties; costly but robust."],["Segment services by market","Geo-fence offerings. Reduces scope but may lose revenue."],["Local representative or entity","Needed under several regimes; adds cost and local liability."]],
+ fl:"Whether thresholds and ‘targeting’ tests are met on your actual facts is a legal conclusion."},
+{id:"C3",name:"Individual request response time",type:"Procedural",sev:"Low",
+ e:{EU:"One month, extendable by two months for complexity (Art. 12(3)).",
+    UK:"One month, extendable (Art. 12(3) UK GDPR).",
+    CA:"45 days, extendable once by a further 45 days (Civ. Code §1798.130).",
+    IN:"Procedures and timelines are set in Rules."},
+ an:"Deadlines differ by days, so one workflow keyed to the shortest period satisfies all of them.",
+ op:[["Shortest deadline for all requests","Easy to run, small cost."],["Per-jurisdiction SLAs","Precise but needs tracking."]],
+ fl:"Check Indian Rules for current timing."},
+{id:"C4",name:"Lawful basis versus consent model",type:"Scope or definition",sev:"Medium",
+ e:{EU:"Processing needs one of six lawful bases (Art. 6); consent is only one.",
+    UK:"Same six bases.",
+    CA:"Notice and opt-out model; opt-in mainly for minors and sensitive-data limits.",
+    IN:"Consent is the primary ground, with a closed list of ‘legitimate uses’ (Sections 6–7)."},
+ an:"A basis that works in the EU (e.g. legitimate interests) may have no equivalent in India, where consent or a listed use is needed. Treat this as a design constraint on data flows.",
+ op:[["Consent-first design everywhere","Meets India and strengthens the EU position; may reduce data available."],["Per-market legal basis mapping","Flexible but requires careful records."]],
+ fl:"Mapping each processing purpose to a valid ground is counsel work."},
+{id:"C5",name:"International transfers",type:"Direct",sev:"High",act:"a_tr",
+ e:{EU:"Transfers outside the EEA need an adequacy decision or safeguard such as standard contractual clauses (Chapter V, Arts. 44–49).",
+    UK:"Parallel UK transfer rules with UK-specific tools.",
+    CA:"No general localisation or transfer ban; contractual duties apply to service providers and third parties.",
+    IN:"Section 16 permits transfers except to countries the government restricts by notification."},
+ an:"Models differ in kind: EU and UK are permissive only with a mechanism (default prohibit), India is default-allow with blacklist. A transfer allowed under one regime may be barred under another if the destination changes status, which can create a direct conflict.",
+ op:[["Recognised mechanism","Use adequacy or SCCs with transfer impact assessment. Established, with paperwork."],["Regional data hosting","Keep data in-region; removes transfer risk but raises cost."],["Monitor India notifications","Low cost, requires ongoing watch."]],
+ fl:"Transfer impact assessments and any government-access conflicts need expert review."},
+{id:"C6",name:"Children’s data",type:"Scope or definition",sev:"High",act:"a_ch",
+ e:{EU:"Child consent age is 16, which Member States may lower to 13 (Art. 8).",
+    UK:"Age 13 for information society services (DPA 2018).",
+    CA:"Opt-in required before selling or sharing data of consumers under 16.",
+    IN:"A child is anyone under 18; verifiable parental consent is required, and tracking and targeted advertising aimed at children are restricted (Section 9)."},
+ an:"‘Child’ is defined at different ages: 13, 16 or 18. A single product can have valid consent in one market and none in another for the same user.",
+ op:[["Highest age threshold (18) globally","Simplest compliance, restricts audience."],["Age assurance by market","Tailored, but verification itself raises privacy duties."]],
+ fl:"Age-verification methods and Member State variations require counsel."},
+{id:"C7",name:"Advertising and data sharing",type:"Scope or definition",sev:"Medium",act:"a_ad",
+ e:{EU:"Requires a lawful basis (often consent) and transparency; ePrivacy rules govern tracking technologies.",
+    UK:"Similar, with PECR for tracking.",
+    CA:"Right to opt out of ‘sale’ and ‘sharing’, with a ‘Do Not Sell or Share’ mechanism.",
+    IN:"Consent needed; ads aimed at children are restricted (Section 9)."},
+ an:"‘Sale’, ‘sharing’, and ‘consent’ are defined differently. An opt-out banner satisfies California but not the EU or India.",
+ op:[["Opt-in consent globally","Meets the strictest rule; lower ad reach."],["Geo-targeted consent flows","Maximises reach, adds complexity."]],
+ fl:"Cookie and ad-tech consent design depends on current regulator guidance."}
+];
+T.push(
+{id:"A1",area:"ai",name:"Regulatory model",type:"Standard",sev:"High",
+ e:{EU:"Binding, horizontal, risk-based regulation: banned practices, high-risk requirements and transparency duties.",
+    UK:"No horizontal AI statute; existing regulators apply cross-sector principles in their own areas.",
+    CA:"No comprehensive AI statute; targeted state laws plus existing privacy and anti-discrimination law.",
+    IN:"No AI statute; existing IT and data protection law plus non-binding government guidance."},
+ an:"Strictness varies sharply. Nothing forbids meeting the EU standard elsewhere, so this is a gap in standards rather than a direct clash, and the EU regime becomes the practical baseline for global products.",
+ op:[["Build to the EU baseline","One governance programme; highest cost, simplest to defend."],["Tiered controls by market","Lower cost in light-touch markets, but more engineering and tracking."],["Monitor and track","Low cost for UK and India while rules develop; needs a watch process."]],
+ fl:"AI law is moving fast in all four places; confirm what is in force today."},
+{id:"A2",area:"ai",name:"Territorial reach",type:"Extraterritorial overlap",sev:"Medium",
+ e:{EU:"Reaches providers outside the EU who place systems on the EU market, and cases where output is used in the EU (Art. 2).",
+    UK:"Reach comes through existing laws based on where users or data subjects are.",
+    CA:"State laws generally reach businesses serving California residents, often above size thresholds.",
+    IN:"Reach comes through existing law, such as the DPDP Act for processing linked to offering services in India."},
+ an:"Authority attaches to where systems are used or marketed, not where they are built, so obligations stack.",
+ op:[["Apply EU duties to all deployments","Avoids market-by-market scoping."],["Geo-restrict features","Limits scope but may cost revenue."],["Appoint local representative","Required for some non-EU providers; adds cost."]],
+ fl:"Whether you are a provider, deployer or importer under the EU Act is a legal classification."},
+{id:"A3",area:"ai",name:"High-risk uses",type:"Scope or definition",sev:"High",act:"a_hr",
+ e:{EU:"Listed areas such as employment, credit and education are high-risk (Annex III), with risk management, data governance, human oversight and conformity assessment. GDPR Art. 22 also limits solely automated decisions.",
+    UK:"No high-risk category; UK GDPR rules on automated decisions and equality law apply.",
+    CA:"Automated-decision and anti-discrimination rules apply and are evolving; a separate state, Colorado, has its own AI law.",
+    IN:"No equivalent category; the DPDP Act applies to the personal data used."},
+ an:"What counts as high-risk exists only in the EU. The same hiring tool can be heavily regulated in one market and lightly in another, so scoping decisions drive cost.",
+ op:[["Treat all such uses as high-risk","Uniform controls, over-engineered for some markets."],["Classify per market","Cheaper, but needs reliable classification and records."],["Human review of final decisions","Reduces automated-decision exposure; adds operating cost."]],
+ fl:"Classification of your system and any state-by-state US duties need counsel."},
+{id:"A4",area:"ai",name:"General-purpose and frontier models",type:"Standard",sev:"Medium",act:"a_gp",
+ e:{EU:"Providers of general-purpose models have documentation, copyright-policy and training-data summary duties, with more for systemic-risk models.",
+    UK:"No binding model-level duties; voluntary safety testing arrangements.",
+    CA:"Frontier-developer transparency law (SB 53) requires large developers to publish safety frameworks.",
+    IN:"No binding duties; guidance only."},
+ an:"Duties differ in kind (documentation versus published safety frameworks) but can usually be met together through one documentation set.",
+ op:[["Single documentation pack","Map EU and California outputs to common artefacts."],["Voluntary codes","Helpful evidence of good faith; not a safe harbour."]],
+ fl:"Whether your model meets size or systemic-risk thresholds needs expert assessment."},
+{id:"A5",area:"ai",name:"Disclosure and labelling of AI content",type:"Procedural",sev:"Medium",
+ e:{EU:"Users must be told when they interact with AI, and synthetic content must be marked (Art. 50).",
+    UK:"No specific rule; consumer protection and online safety law may apply.",
+    CA:"State laws on AI content provenance and disclosure exist; scope and dates need checking.",
+    IN:"Government advisories and proposed rules on synthetic media; status to verify."},
+ an:"Mechanisms differ, but a visible disclosure plus machine-readable marking likely covers all four.",
+ op:[["Label everywhere","Simple and consistent."],["Label by market","Less visible friction but more logic to maintain."]],
+ fl:"Indian and Californian requirements are changing; verify current text."},
+{id:"A6",area:"ai",name:"Penalties and timelines",type:"Procedural",sev:"Medium",
+ e:{EU:"Obligations apply in phases; fines can reach a percentage of worldwide turnover (Art. 99). Timing adjustments have been proposed.",
+    UK:"Enforcement under existing laws, such as ICO powers.",
+    CA:"Enforcement under each state statute, often by the Attorney General.",
+    IN:"Enforcement under existing statutes."},
+ an:"Exposure is greatest in the EU, and the application schedule may have shifted since my information.",
+ op:[["Prioritise by EU dates","Aligns spend with the nearest hard deadline."],["Quarterly legal horizon scan","Catches timeline changes early."]],
+ fl:"Confirm current EU application dates and fine levels."}
+);
+var jEl=document.getElementById("juris"),cust=[];
+Object.keys(J).forEach(function(k){jEl.insertAdjacentHTML("beforeend",'<label class="chk"><input type="checkbox" value="'+k+'"> '+J[k]+'</label>')});
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+document.getElementById("addc").onclick=function(){
+ var j=document.getElementById("cj").value.trim(),t=document.getElementById("ct").value.trim();
+ if(!j||!t)return;cust.push({j:j,t:t});
+ document.getElementById("cj").value="";document.getElementById("ct").value="";
+ document.getElementById("clist").innerHTML=cust.map(function(c){return"• "+esc(c.j)+": "+esc(c.t)}).join("<br>");
+};
+document.getElementById("go").onclick=function(){
+ var sel=[].slice.call(jEl.querySelectorAll("input:checked")).map(function(i){return i.value});
+ var rp=document.getElementById("report");rp.style.display="block";
+ if(sel.length<2){rp.innerHTML='<div class="card">Select at least two jurisdictions to compare.</div>';return}
+ var area=document.getElementById("area").value;
+ var topics=T.filter(function(t){return (t.area||"privacy")===area&&(!t.act||document.getElementById(t.act).checked)});
+ var ord={High:0,Medium:1,Low:2};topics.sort(function(a,b){return ord[a.sev]-ord[b.sev]});
+ var hi=topics.filter(function(t){return t.sev==="High"}).length;
+ var overall=hi>=2?"High":hi===1?"Medium":"Low";
+ var h='<h2>Compliance report</h2><p class="small">Generated '+new Date().toLocaleDateString()+'. Analysis support only, not legal advice.</p>';
+ h+='<div class="card"><h3>1. Executive summary</h3><p>Overall risk: <b class="sev-'+overall+'">'+overall+'</b>. '+topics.length+' potential conflicts identified across '+sel.length+' jurisdictions, '+hi+' rated High. Context: '+esc(document.getElementById("biz").value||"not provided")+'</p></div>';
+ h+='<div class="card"><h3>2. Jurisdiction comparison</h3><div class="scroll"><table><tr><th>Topic</th>'+sel.map(function(k){return"<th>"+k+"</th>"}).join("")+"</tr>";
+ topics.forEach(function(t){h+="<tr><td><b>"+t.name+"</b></td>"+sel.map(function(k){return"<td>"+esc(t.e[k])+"</td>"}).join("")+"</tr>"});
+ h+="</table></div><p class='small'>Governing instruments: "+sel.map(function(k){return k+": "+R[area][k]}).join("; ")+". All entries <span class='tag'>GENERAL KNOWLEDGE</span>.</p></div>";
+ h+='<div class="card"><h3>3. Conflict register</h3><div class="scroll"><table><tr><th>ID</th><th>Conflict</th><th>Type</th><th>Severity</th><th>Evidence</th></tr>';
+ topics.forEach(function(t){h+="<tr><td>"+t.id+"</td><td>"+t.name+"</td><td>"+t.type+'</td><td class="sev-'+t.sev+'"><b>'+t.sev+"</b></td><td>GENERAL KNOWLEDGE</td></tr>"});
+ h+="</table></div></div><h2>4. Per-conflict analysis</h2>";
+ topics.forEach(function(t){
+  h+='<div class="card"><h3>'+t.id+" · "+t.name+' <span class="tag">'+t.type+"</span></h3><p>"+t.an+"</p><b>Resolution options</b><ul>"+t.op.map(function(o){return"<li><b>"+o[0]+":</b> "+o[1]+"</li>"}).join("")+'</ul><div class="flag"><b>[REVIEW REQUIRED]</b> '+t.fl+"</div></div>";
+ });
+ h+='<div class="card"><h3>5. Compliance action list</h3><div class="scroll"><table><tr><th>Priority</th><th>Action</th><th>Owner</th><th>Deadline</th></tr>';
+ topics.forEach(function(t,i){h+="<tr><td>"+(i<hi?"P1":"P2")+"</td><td>Decide approach for "+t.name.toLowerCase()+": "+t.op[0][0].toLowerCase()+" is the simplest baseline</td><td>Assign</td><td>Set</td></tr>"});
+ h+="</table></div></div>";
+ h+='<div class="card"><h3>6. Open questions and Counsel Review Flags</h3>';
+ if(cust.length){h+="<p><b>User-supplied provisions</b> (not compared automatically):</p><ul>"+cust.map(function(c){return"<li>"+esc(c.j)+": "+esc(c.t)+' <span class="tag">USER SOURCE</span></li>'}).join("")+"</ul>"}
+ h+='<div class="flag"><b>[REVIEW REQUIRED]</b> Confirm every provision against the current official text. Statutes, Rules and adequacy decisions change.</div><div class="flag"><b>[REVIEW REQUIRED]</b> Whether any statutory threshold or targeting test applies to your facts.</div></div>';
+ h+='<div class="card"><h3>7. Sources and assumptions</h3><ul><li>Sources: the instruments named above, summarised from general knowledge. No live retrieval.</li><li><span class="tag">ASSUMPTION</span> Section numbers cited are those I recall for each instrument; verify before relying on them.</li><li><span class="tag">ASSUMPTION</span> Your activity selections are accurate and complete.</li><li>Coverage is limited to four regimes and data privacy.</li></ul></div>';
+ h+='<button class="sec" onclick="document.getElementById(\'intake\').scrollIntoView()">Edit inputs</button>';
+ rp.innerHTML=h;rp.scrollIntoView();
+};
+</script></main></body></html>
